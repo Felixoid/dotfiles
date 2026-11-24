@@ -95,7 +95,7 @@ python3 "$HOME/.pi/agent/skills/work-report/pi-sessions.py" \
 
 ## Step 4 -- Delegate composition to `user:report-writer`
 
-Once both raw files exist, spawn a subagent on `claude-sonnet-4-6` to do the
+Once both raw files exist, spawn a subagent on `claude-sonnet-5-5` to do the
 actual summarization -- no need to burn expensive parent tokens on it.
 
 The `agent_team` call must contain **exactly two top-level fields: `action` and
@@ -115,7 +115,7 @@ both `ref` and `system`.
     "steps": [
       {
         "id": "write-report",
-        "agent": { "ref": "user:report-writer", "model": "anthropic/claude-sonnet-4-6" },
+        "agent": { "ref": "user:report-writer", "model": "claude-sonnet-5-5" },
         "task": "Read the raw inputs and write the report.\n\nPi sessions: <path>\nDid output: <path>\nPeriod: <SINCE> to <UNTIL>\n\nWrite the final report to: <path to report file>"
       }
     ]

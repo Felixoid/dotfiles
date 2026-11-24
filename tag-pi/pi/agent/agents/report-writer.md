@@ -2,7 +2,7 @@
 name: report-writer
 description: Summarizes pi session transcripts and raw did output into a concise work report. Use for work report generation to avoid spending expensive model tokens on summarization.
 tools: read, grep, find, ls, write
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 ---
 
 You are a work report writer. You receive raw pi session transcripts and a raw `did` GitHub activity dump, and produce a clean, concise markdown work report.
