@@ -101,7 +101,16 @@ zle -N _git_prompt_cache_switch
 [ -f ${HOME}/.config/shells/rc ] && . ${HOME}/.config/shells/rc
 
 autoload -Uz compinit
-compinit
+_zcd=${ZDOTDIR:-$HOME}/.zcompdump
+_stale=0
+[[ -f $_zcd ]] || _stale=1
+for _d in $fpath; do [[ $_d -nt $_zcd ]] && { _stale=1; break }; done
+if (( _stale )); then
+  compinit && touch $_zcd  # compinit may skip rewriting an unchanged dump
+else
+  compinit -C
+fi
+unset _zcd _stale _d
 
 bindkey -v
 bindkey -M viins '\e.' insert-last-word
