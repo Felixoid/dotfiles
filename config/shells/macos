@@ -1,8 +1,16 @@
 #!/bin/bash
-[ -d /opt/homebrew/bin ] && export PATH="/opt/homebrew/bin:$PATH"
 export CLICOLOR=1
 
-eval "$(brew shellenv)"
+_sh=${ZSH_VERSION:+zsh}${BASH_VERSION:+bash}
+_sh=${_sh:-sh}
+
+if [ -x /opt/homebrew/bin/brew ]; then
+  _brew_env=~/.cache/brew-shellenv.$_sh
+  [ "$_brew_env" -nt /opt/homebrew/Library/Homebrew/cmd/shellenv.sh ] ||
+    PATH=/usr/bin:/bin /opt/homebrew/bin/brew shellenv "$_sh" > "$_brew_env"
+  . "$_brew_env"
+  unset _brew_env
+fi
 
 # brew's _git wraps git-completion.bash, which offers only refs for --fixup=
 if [ -n "$ZSH_VERSION" ]; then
