@@ -25,12 +25,19 @@ export KEYTIMEOUT=1
 VIRTUAL_ENV_DISABLE_PROMPT=true
 
 # Character for identify CVS
-function prompt_char {
-    git rev-parse --git-dir >/dev/null 2>&1 && echo '±' && return
-    svn info >/dev/null 2>&1 && echo 'ƨ' && return
-    hg root >/dev/null 2>&1 && echo '☿' && return
-    echo 'ѳ'
+_prompt_vcs_detect() {
+    local d=$PWD
+    while :; do
+        [[ -e $d/.git ]] && { _PROMPT_VCS='±'; return }  # -e: .git is a file in worktrees/submodules
+        [[ -d $d/.hg  ]] && { _PROMPT_VCS='☿'; return }
+        [[ -d $d/.svn ]] && { _PROMPT_VCS='ƨ'; return }
+        [[ $d == / ]] && break
+        d=${d:h}
+    done
+    _PROMPT_VCS='ѳ'
 }
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd _prompt_vcs_detect
 
 # git prompt
 if [ -r ~/.config/zsh/git-prompt.zsh ]; then
@@ -53,8 +60,8 @@ fi
 function zle-line-init zle-keymap-select {
     [ "${VIRTUAL_ENV}" ] && _PROMPT_VENV="%F{green}venv=($(basename $VIRTUAL_ENV))%f " || unset _PROMPT_VENV
     case $KEYMAP in
-      viins|main) _PROMPT_VI="%F{2}%(!.#.>)$(prompt_char)>%f" ;;
-      vicmd)      _PROMPT_VI="%F{3}<$(prompt_char)%(!.#.<)%f" ;;
+      viins|main) _PROMPT_VI="%F{2}%(!.#.>)${_PROMPT_VCS}>%f" ;;
+      vicmd)      _PROMPT_VI="%F{3}<${_PROMPT_VCS}%(!.#.<)%f" ;;
     esac
     zle reset-prompt
     # this line fixes the issue with errasing last line in vim mode by Alt+A or Alt+I
