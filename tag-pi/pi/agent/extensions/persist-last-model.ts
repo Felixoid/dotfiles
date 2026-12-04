@@ -1,15 +1,16 @@
 /**
- * Persist the last-used model across sessions.
+ * Persist the last-used model and thinking level across sessions.
  *
- * On session end (quit or /new) it records the active model to a small state
- * file. When a fresh session starts it restores that model, so a new session
- * continues on whatever you last used instead of pi's built-in provider default.
+ * On session end (quit or /new) it records the active model and thinking level
+ * to a small state file. When a fresh session starts it restores them, so a new
+ * session continues on whatever you last used instead of pi's built-in defaults.
  *
- * Nothing is hardcoded: the state file only holds whatever model was active
- * when the previous session ended. State lives outside settings.json so it
- * does not churn the dotfiles-tracked config.
+ * Nothing is hardcoded: the state file only holds whatever was active when the
+ * previous session ended. State lives outside settings.json so it does not
+ * churn the dotfiles-tracked config.
  *
- * An explicit `pi --model ...` at launch wins and skips restoration.
+ * An explicit `pi --model ...` or `pi --thinking ...` at launch wins and skips
+ * restoring that part.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -20,17 +21,28 @@ import { join } from "node:path";
 const AGENT_DIR = process.env.PI_AGENT_DIR?.trim() || join(homedir(), ".pi", "agent");
 const STATE_FILE = join(AGENT_DIR, "last-model.json");
 
-type ModelRef = { provider: string; id: string };
+const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+type ThinkingLevel = (typeof THINKING_LEVELS)[number];
 
-function launchedWithExplicitModel(): boolean {
-	return process.argv.some((arg) => arg === "--model" || arg === "-m" || arg.startsWith("--model="));
+type LastState = { provider: string; id: string; thinkingLevel?: ThinkingLevel };
+
+function launchedWith(...flags: string[]): boolean {
+	return process.argv.some((arg) => flags.some((flag) => arg === flag || arg.startsWith(`${flag}=`)));
 }
 
-function readLast(): ModelRef | undefined {
+function isThinkingLevel(value: unknown): value is ThinkingLevel {
+	return typeof value === "string" && (THINKING_LEVELS as readonly string[]).includes(value);
+}
+
+function readLast(): LastState | undefined {
 	try {
 		const data = JSON.parse(readFileSync(STATE_FILE, "utf8"));
 		if (typeof data?.provider === "string" && typeof data?.id === "string") {
-			return { provider: data.provider, id: data.id };
+			return {
+				provider: data.provider,
+				id: data.id,
+				thinkingLevel: isThinkingLevel(data.thinkingLevel) ? data.thinkingLevel : undefined,
+			};
 		}
 	} catch {
 		// No usable state yet.
@@ -38,10 +50,10 @@ function readLast(): ModelRef | undefined {
 	return undefined;
 }
 
-function writeLast(model: ModelRef): void {
+function writeLast(state: LastState): void {
 	try {
 		mkdirSync(AGENT_DIR, { recursive: true });
-		writeFileSync(STATE_FILE, `${JSON.stringify({ provider: model.provider, id: model.id }, null, 2)}\n`);
+		writeFileSync(STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
 	} catch {
 		// Best effort: never break shutdown over a persistence failure.
 	}
@@ -50,23 +62,30 @@ function writeLast(model: ModelRef): void {
 export default function (pi: ExtensionAPI) {
 	pi.on("session_start", async (event, ctx) => {
 		if (event.reason !== "startup" && event.reason !== "new") return;
-		if (launchedWithExplicitModel()) return;
 
 		const last = readLast();
 		if (!last) return;
-		if (ctx.model && ctx.model.provider === last.provider && ctx.model.id === last.id) return;
 
-		const model = ctx.modelRegistry.find(last.provider, last.id);
-		if (!model || !ctx.modelRegistry.hasConfiguredAuth(model)) return;
+		const sameModel = ctx.model?.provider === last.provider && ctx.model?.id === last.id;
+		if (!sameModel && !launchedWith("--model", "-m")) {
+			const model = ctx.modelRegistry.find(last.provider, last.id);
+			if (model && ctx.modelRegistry.hasConfiguredAuth(model)) {
+				try {
+					await pi.setModel(model);
+				} catch {
+					// Keep pi's resolved default if the stored model can't be selected.
+				}
+			}
+		}
 
-		try {
-			await pi.setModel(model);
-		} catch {
-			// Keep pi's resolved default if the stored model can't be selected.
+		// After setModel, which may reset or clamp the level.
+		if (last.thinkingLevel && !launchedWith("--thinking")) {
+			pi.setThinkingLevel(last.thinkingLevel);
 		}
 	});
 
 	pi.on("session_shutdown", (_event, ctx) => {
-		if (ctx.model) writeLast(ctx.model);
+		if (!ctx.model) return;
+		writeLast({ provider: ctx.model.provider, id: ctx.model.id, thinkingLevel: pi.getThinkingLevel() });
 	});
 }
