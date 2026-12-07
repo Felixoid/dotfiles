@@ -93,45 +93,26 @@ python3 "$HOME/.pi/agent/skills/work-report/pi-sessions.py" \
     > "${GIT_ROOT:-.}/pi-progress/pi-sessions-${SINCE}_${UNTIL}.md"
 ```
 
-## Step 4 -- Delegate composition to `user:report-writer`
+## Step 4 -- Delegate composition to `report-writer`
 
-Once both raw files exist, spawn a subagent on `claude-sonnet-5-5` to do the
-actual summarization -- no need to burn expensive parent tokens on it.
+Once both raw files exist, delegate the actual summarization to the
+`report-writer` subagent, so the parent does not spend its own tokens on it. The
+agent definition (`report-writer.md` in the user agents directory) pins the
+cheaper model.
 
-The `agent_team` call must contain **exactly two top-level fields: `action` and
-`graph`**. Do not send `graphFile`, `library`, `options`, `runId`, `cursor`,
-`stepId`, `waitSeconds`, `maxBytes`, `preview`, `debugEvents`, `channel`,
-`text`, `clientMessageId`, or `reason`, not even as empty strings or defaults:
-`start` rejects all of them. Inside `agent`, set only `ref` and `model`: never
-both `ref` and `system`.
-
-```json
-{
-  "action": "start",
-  "graph": {
-    "objective": "Write a work report for <SINCE> to <UNTIL>",
-    "library": { "sources": ["user"] },
-    "authority": { "allowFilesystemRead": true, "allowMutationTools": true },
-    "steps": [
-      {
-        "id": "write-report",
-        "agent": { "ref": "user:report-writer", "model": "claude-sonnet-5-5" },
-        "task": "Read the raw inputs and write the report.\n\nPi sessions: <path>\nDid output: <path>\nPeriod: <SINCE> to <UNTIL>\n\nWrite the final report to: <path to report file>"
-      }
-    ]
-  }
-}
+```
+subagent({
+  agent: "report-writer",
+  async: true,
+  task: "Read the raw inputs and write the report.\n\nPi sessions: <path>\nDid output: <path>\nPeriod: <SINCE> to <UNTIL>\n\nWrite the final report to: <path to report file>"
+})
 ```
 
-`graph.library.sources: ["user"]` is required, otherwise `user:report-writer`
-does not resolve.
-
-Wait for the pushed final notice (or `run_status` with only `action`, `runId`,
-`waitSeconds`), then show the user the report path.
+Wait for the completion notice (do not poll), then show the user the report path.
 
 ## Step 5 -- (legacy) Compose the report manually
 
-Only use this if `user:report-writer` is unavailable.
+Only use this if the `report-writer` agent is unavailable.
 
 ```markdown
 # Work Report -- <period>
@@ -147,7 +128,7 @@ Only use this if `user:report-writer` is unavailable.
 <tail in the raw did sidecar file verbatim>
 ```
 
-This format is implemented in `user:report-writer`. Follow these rules only
+This format is implemented in `report-writer`. Follow these rules only
 when composing manually (Step 5).
 
 **The narrative comes from the pi sessions, nothing else.** Each session/task

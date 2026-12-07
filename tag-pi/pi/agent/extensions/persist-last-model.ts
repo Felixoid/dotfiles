@@ -10,7 +10,7 @@
  * churn the dotfiles-tracked config.
  *
  * An explicit `pi --model ...` or `pi --thinking ...` at launch wins and skips
- * restoring that part.
+ * restoring and saving that part, so a one-off run leaves the remembered state alone.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -60,6 +60,9 @@ function writeLast(state: LastState): void {
 }
 
 export default function (pi: ExtensionAPI) {
+	// pi-subagents children take their model from the agent definition and must not touch the shared state.
+	if (process.env.PI_SUBAGENT_CHILD === "1") return;
+
 	pi.on("session_start", async (event, ctx) => {
 		if (event.reason !== "startup" && event.reason !== "new") return;
 
@@ -85,7 +88,17 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.on("session_shutdown", (_event, ctx) => {
-		if (!ctx.model) return;
-		writeLast({ provider: ctx.model.provider, id: ctx.model.id, thinkingLevel: pi.getThinkingLevel() });
+		const modelOverridden = launchedWith("--model", "-m");
+		const thinkingOverridden = launchedWith("--thinking");
+		if (modelOverridden && thinkingOverridden) return;
+
+		const last = readLast();
+		const model = modelOverridden ? last : ctx.model;
+		if (!model) return;
+		writeLast({
+			provider: model.provider,
+			id: model.id,
+			thinkingLevel: thinkingOverridden ? last?.thinkingLevel : pi.getThinkingLevel(),
+		});
 	});
 }

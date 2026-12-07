@@ -10,16 +10,21 @@
     }
   },
   "httpIdleTimeoutMs": 60000,
-  "lastChangelogVersion": "1.1.0",
+  "lastChangelogVersion": "1.5.2",
   "enableSkillCommands": true,
   "packages": [
     "npm:@the-forge-flow/gh-pi",
     "npm:@tianhai/pi-workflow-kit",
     "npm:@felixoid/py-yank",
-    "npm:pi-multiagent",
-    "npm:pi-lens"
+    "npm:pi-lens",
+    "../../Space/Felixoid/github/Felixoid/pi-dream",
+    "npm:pi-subagents"
   ],
   "hideThinkingBlock": false,
   "theme": "dark",
-  "tuiMode": "regular"
+  "tuiMode": "regular",
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.5.1",
+    "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.90.0"
+  }
 }
