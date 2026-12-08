@@ -144,6 +144,3 @@ if [ -x /lib/systemd/user-environment-generators/30-systemd-environment-d-genera
   eval "$(/lib/systemd/user-environment-generators/30-systemd-environment-d-generator)"
   set +a
 fi
-
-# I use keepassxc to manage ssh keys, so don't invoke unlock-rsa automatically
-#unlock-rsa

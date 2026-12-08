@@ -88,16 +88,6 @@ function prompt_setup() {
 }
 prompt_setup
 
-# Switcher for git prompt cache
-_git_prompt_cache_switch() {
-  if [ -z ${ZSH_THEME_GIT_PROMPT_CACHE} ]; then
-    export ZSH_THEME_GIT_PROMPT_CACHE=true
-  else
-    unset ZSH_THEME_GIT_PROMPT_CACHE
-  fi
-}
-zle -N _git_prompt_cache_switch
-
 #################### Prompting end ####################
 
 # Global cross-shells
@@ -119,7 +109,6 @@ bindkey -v
 bindkey -M viins '\e.' insert-last-word
 bindkey "^W" backward-kill-word
 bindkey '^K' unlock-rsa
-bindkey '^G' _git_prompt_cache_switch
 bindkey '^X?' _complete_debug
 bindkey "^[[A" history-beginning-search-backward
 bindkey "^[OA" history-beginning-search-backward
